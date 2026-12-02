@@ -14,17 +14,16 @@
 # registry.runpod.net/runpod-workers-worker-comfyui-main-dockerfile:b7574c8fc
 #
 # That Docker Hub tag is the BASE stage of the worker-comfyui Dockerfile
-# (ComfyUI + torch, ~12 GB, no model files). The endpoint's own image
-# also carries the FLUX checkpoint from the Dockerfile's downloader
-# stage (default MODEL_TYPE=flux1-dev-fp8), so this Dockerfile downloads
-# that checkpoint explicitly to stay equivalent.
+# (ComfyUI + torch, ~12 GB, no model files).
+#
+# NO FLUX checkpoint in this image: the first build (2026-12-01) died on
+# RunPod's 1800 s build limit while moving a 32.5 GB layer. Image
+# generation stays on the F1 endpoint (oc4bzuky9qb241), whose stock
+# image already carries FLUX; this worker is video + voice only, which
+# keeps the image near 29 GB and the build inside the limit.
 #
 ARG BASE_IMAGE=runpod/worker-comfyui:main-base
 FROM ${BASE_IMAGE}
-
-# ── FLUX.1-dev fp8 checkpoint (parity with the stock endpoint) ────────
-RUN wget -q -O /comfyui/models/checkpoints/flux1-dev-fp8.safetensors \
-    https://huggingface.co/Comfy-Org/flux1-dev/resolve/main/flux1-dev-fp8.safetensors
 
 # ── Wan 2.2 TI2V-5B models (Apache-2.0) ────────────────────────────────
 # File set and locations from the official Comfy-Org template note.
@@ -66,7 +65,7 @@ RUN git clone --depth 1 https://github.com/stavsap/comfyui-kokoro.git \
 COPY workflows/ /opt/klic/workflows/
 
 # The stock handler executes arbitrary ComfyUI workflows sent by the API,
-# so image, video and narration jobs all ride the same contract:
+# so video and narration jobs ride the same contract as image jobs on F1:
 #   in : {"input": {"workflow": {...}, "images": [...]}}
 #   out: output.images[] entries with base64 data + filename
 # First F2 test must confirm the handler also returns the .mp4 and .flac
