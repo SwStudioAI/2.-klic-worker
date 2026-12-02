@@ -64,9 +64,15 @@ RUN git clone --depth 1 https://github.com/stavsap/comfyui-kokoro.git \
 # ── kLic workflow templates (API format) ───────────────────────────────
 COPY workflows/ /opt/klic/workflows/
 
-# The stock handler executes arbitrary ComfyUI workflows sent by the API,
-# so video and narration jobs ride the same contract as image jobs on F1:
+# ── Patched stock handler ──────────────────────────────────────────────
+# handler.py is the stock worker-comfyui handler (upstream main
+# b7574c8fc, the exact commit the base image was built from) with ONE
+# kLic patch: it also returns files listed under the "audio" output
+# key. The stock handler only harvests "images" (SaveImage/SaveVideo),
+# so SaveAudio output (Kokoro narration .flac) was dropped and jobs
+# completed as "success_no_images" (F2 smoke test, 2026-12-02).
+# Verified contract after the patch:
 #   in : {"input": {"workflow": {...}, "images": [...]}}
 #   out: output.images[] entries with base64 data + filename
-# First F2 test must confirm the handler also returns the .mp4 and .flac
-# files written by SaveVideo and SaveAudio in that same images list.
+#   (.png from F1-style jobs, .mp4 from SaveVideo, .flac from SaveAudio)
+COPY handler.py /handler.py
